@@ -24,6 +24,8 @@ npm --prefix web run dev                  # UI on http://localhost:5173, hot rel
 ```
 
 Vite proxies `/api` and `/images` to port 8000, so open **:5173** while developing.
+Remember that `start.cmd` never rebuilds: after changing the frontend, run
+`npm --prefix web run build` (or `setup.cmd`) before launching with it.
 `serve` doesn't reload on Python changes; restart it after editing `src/`.
 
 ## Checks

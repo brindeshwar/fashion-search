@@ -12,18 +12,20 @@ Commands are for Windows (PowerShell or Git Bash). On Linux or macOS, replace
 | GPU | none (CPU works for search) | NVIDIA with 8 GB VRAM for try-on |
 | Disk | ~3 GB (search model + environment) | ~6 GB with try-on weights |
 
-## Quick start: one command
+## Quick start: two commands
 
-Install Python 3.10+ and Node.js 20+, then run **one command** from the project folder:
+Install Python 3.10+ and Node.js 20+. Then, from the project folder:
 
-```bash
-start.cmd                     # Windows (or double-click start.cmd in Explorer)
-./start.sh                    # Linux / macOS
-```
+| When | Windows (double-clicking works too) | Linux / macOS |
+|---|---|---|
+| **Once**, to install, and again only when you want to update | `setup.cmd` | `./start.sh --setup` |
+| **Every time**, to launch | `start.cmd` | `./start.sh` |
 
-It does steps 1–3 below and keeps them up to date, then starts the app and opens your browser
-when it's ready. Each step is skipped when nothing changed, so after the first run it starts
-in a couple of seconds.
+**Launch** (`start.cmd`) never downloads, installs, rebuilds or re-indexes anything. It starts
+the app and opens your browser when it's ready. If the app is already running, it just opens it;
+if something was never set up, it tells you to run setup and stops.
+
+**Setup** (`setup.cmd`) does steps 1–3 below, skipping whatever is already up to date:
 
 | It… | When |
 |---|---|
@@ -32,13 +34,15 @@ in a couple of seconds.
 | installs try-on and downloads its models (~3.2 GB) | when an NVIDIA GPU is present, first run only |
 | installs web dependencies / rebuilds the web app | when `package-lock.json` / the web sources changed |
 | (re)builds the search index | when the number of photos in `data/shirts/` changed; an empty folder is fine |
-| just opens the browser | when the app is already running |
 
-Options (Windows / Linux-macOS): `-NoTryOn` / `--no-tryon`, `-WithTryOn` / `--with-tryon`
-(try-on without an NVIDIA GPU, very slow), `-Port 9000` / `--port 9000`, `-SetupOnly` /
-`--setup-only`, `-NoBrowser` / `--no-browser`. `start.cmd` runs `start.ps1` without changing
-PowerShell's script policy and keeps the window open if something fails. If the port is used by
-another program, the script stops and says so.
+Setup refuses to run while the app is running, because the running app locks files a reinstall
+needs. Close the app's window first. Photos you add to `data/shirts/` by hand are indexed by the
+next setup; garments added in the app with "Add yours" are indexed straight away.
+
+Options (Windows / Linux-macOS): setup takes `-NoTryOn` / `--no-tryon` and `-WithTryOn` /
+`--with-tryon` (try-on without an NVIDIA GPU, very slow); both take `-Port 9000` / `--port 9000`
+and `-NoBrowser` / `--no-browser`. The `.cmd` files run `start.ps1` without changing PowerShell's
+script policy.
 
 The manual steps follow.
 

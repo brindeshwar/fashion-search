@@ -44,8 +44,8 @@ python -m venv .venv
 npm --prefix web ci && npm --prefix web run build
 
 # one command (does the setup steps above if needed, then serves)
-start.cmd                              # Windows (double-click works); Linux/macOS: ./start.sh
-                                       # try-on auto-on with an NVIDIA GPU; -NoTryOn / --no-tryon to skip
+setup.cmd                              # install/update (Linux/macOS: ./start.sh --setup); try-on auto-on with an NVIDIA GPU
+start.cmd                              # launch only, never downloads or updates (Linux/macOS: ./start.sh)
 
 # daily
 .venv/Scripts/fashion-search index      # embed + tag data/shirts -> artifacts/index

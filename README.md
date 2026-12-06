@@ -23,21 +23,29 @@ on yourself** with virtual try-on. Everything runs locally on your own GPU.
 | **Your own garments** | "Add yours" uploads a photo that's tagged and searchable at once; your uploads get a badge and can be deleted, while the original catalogue is protected. |
 | **Saved looks** | Every try-on result is kept (SQLite + PNG files) across reloads and restarts until you delete it. Your own photo is never stored. |
 | **Mirror web app** | React + TypeScript frontend on a FastAPI backend, in light and dark themes, down to phone width. |
-| **One command** | `start.cmd` (Windows, double-click works) / `start.sh` sets up or updates everything, starts the app and opens your browser. |
+| **One command** | `start.cmd` (Windows, double-click works) / `start.sh` launches the app and opens your browser, with no downloads or updates. `setup.cmd` / `start.sh --setup` installs or updates when you want to. |
 
 ## Quickstart
 
 You need Python 3.10+ and Node 20+ installed; for try-on, an NVIDIA GPU with about 8 GB VRAM.
-Then it's **one command**. It sets up or updates whatever is needed (environment, try-on when
-there's an NVIDIA GPU, web build, index) and opens the app in your browser:
+
+**Once**, to install (and again only when you want to update, e.g. after `git pull`):
 
 ```bash
-start.cmd                     # Windows: or just double-click start.cmd
+setup.cmd                     # Windows: or double-click setup.cmd
+./start.sh --setup            # Linux / macOS
+```
+
+**Every time**, to launch. It never downloads or updates anything; it just starts the app and
+opens your browser:
+
+```bash
+start.cmd                     # Windows: or double-click start.cmd
 ./start.sh                    # Linux / macOS
 ```
 
-Put garment photos in `data/shirts/` to fill the wardrobe, or start empty and use "Add yours"
-in the app. The first run downloads a few GB; after that it starts in seconds.
+Put garment photos in `data/shirts/` before setup to fill the wardrobe, or start empty and use
+"Add yours" in the app.
 
 Or step by step:
 
