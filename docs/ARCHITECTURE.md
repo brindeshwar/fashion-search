@@ -97,5 +97,5 @@ docs/                 guides, ADRs, progress; history/ (old handoffs), images/ (
 reports/              generated evaluation output (results.md)
 legacy/               the original 2025 notebook (read-only)
 data/  artifacts/     local, git-ignored: photos, Fashion-MNIST, index, try-on weights
-start.cmd, start.ps1, start.sh   one command: set up or update, serve, open the browser
+start.cmd, setup.cmd, start.ps1, start.sh   launch only (start) / install or update (setup)
 ```
