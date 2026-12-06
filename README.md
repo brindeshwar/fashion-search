@@ -100,7 +100,7 @@ shirt": it labels every inverted image "Shirt". Full table and method:
 | [Development](docs/DEVELOPMENT.md) | Dev loop, checks, common changes, releasing |
 | [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Progress](docs/PROGRESS.md) | Design, reasoning and status |
 
-**Project status:** complete (v1.2.0). Feature work is finished; only dependency updates are
+**Project status:** complete (v1.3.0). Feature work is finished; only dependency updates are
 expected. Ideas that were considered but not built are listed in
 [docs/PROGRESS.md](docs/PROGRESS.md#possible-future-work).
 

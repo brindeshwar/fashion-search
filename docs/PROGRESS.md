@@ -6,7 +6,7 @@ handoff log grows past about three entries, move the older ones to `docs/history
 
 ## Status
 
-**Version:** 1.2.0 · **Status:** complete (concluded with the user on 2026-11-05; v1.2.0 made it one command). Feature
+**Version:** 1.3.0 · **Status:** complete (concluded with the user on 2026-11-05). Launch with `start.cmd`; install or update with `setup.cmd`. Feature
 work is finished; only dependency updates are expected. **Health:** green: every feature
 was verified end to end on the RTX 4060, and unit, API and browser tests pass in CI.
 
@@ -43,6 +43,7 @@ Not planned; listed so a future contributor knows where to start.
 - [x] v1.1.0: garment cleaning, saved looks, your own garments, one-command start, Playwright e2e + CI, real screenshots, combined dependency updates
 - [x] v1.1.1: dependency updates (#28); project concluded
 - [x] v1.2.0: one command (`start.cmd` / `start.sh`) does setup, updates, try-on and opens the browser; empty wardrobe supported
+- [x] v1.3.0: `start.cmd` only launches (no downloads or updates); `setup.cmd` installs and updates; dependency updates (#38)
 
 ## Known issues
 - Try-on is still poor on heavily wrinkled garments photographed on beds; garment cleaning removes backgrounds, props and text but can't fix the garment's shape.
@@ -61,10 +62,17 @@ Newest first. Older entries: [`history/handoffs-2026-10.md`](history/handoffs-20
 **Watch out:** ...
 ```
 
+### 2026-12-07 · Claude Code (Opus 5.5): v1.3.0
+**Did:** at the user's request, split launching from setup: `start.cmd` / `./start.sh` only launch (never download, install, rebuild or re-index; open a running app; say "run setup.cmd" if something is missing), and the new `setup.cmd` / `./start.sh --setup` installs and updates (#37). Combined Dependabot #30–#35 into #38 (jsdom 31 prints CSS zeros as `0px`, so one test now matches the percentage). Released v1.3.0.
+
+**Next:** nothing planned. Combine future Dependabot PRs into one and keep the ruff pin identical in `pyproject.toml`, `.pre-commit-config.yaml` and `ci.yml`.
+
+**Watch out:** launching never rebuilds, so after changing the frontend run `npm --prefix web run build` (or `setup.cmd`) before `start.cmd`. Photos copied into `data/shirts` by hand are indexed by the next `setup.cmd`.
+
 ### 2026-12-07 · Claude Code (Opus 5.5): one command (v1.2.0)
 **Did:** at the user's request ("one command, nothing else to do"): added `start.cmd`; the start scripts now switch try-on on automatically with an NVIDIA GPU, refresh the package, web build and index when their inputs change, open the browser when the app answers, and just open the app if it's already running; `fashion-search index` accepts an empty folder. Fixed two start-script problems found while timing it: Windows' ~2 s retry on refused local connections, and `Get-ChildItem -Recurse` on file paths scanning `web/node_modules`. Fast path is ~2 s. Tested on Windows (first run, fast path, rebuild on source change, already running, busy port); 65 pytest; `start.sh` syntax-checked only.
 
-**Next:** nothing planned. Six Dependabot PRs (#30–#35) are open; combine them as before if wanted.
+**Next:** nothing planned.
 
 **Watch out:** the start scripts decide what to redo by file times and the photo count; if you add a new input (e.g. another config file the build reads), add it to the checks in both scripts.
 
