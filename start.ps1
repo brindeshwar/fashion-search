@@ -1,44 +1,46 @@
 <#
 .SYNOPSIS
-    One command for Fashion Search (Windows): set up or update whatever is needed, start the
-    app and open it in your browser. Easiest: double-click start.cmd, or run .\start.cmd.
+    Fashion Search on Windows. start.cmd launches the app; setup.cmd installs or updates it.
 
 .DESCRIPTION
-    Every step is skipped when it's already up to date, so after the first run this just starts
-    the app. It handles:
+    Launch (default, what start.cmd runs): starts the app and opens it in your browser. It never
+    downloads, installs, rebuilds or re-indexes anything. If the app is already running, it just
+    opens it. If something was never set up, it says so and stops.
+
+    Setup (-Setup, what setup.cmd runs): installs or updates everything, skipping what's already
+    up to date, then exits:
       - the Python environment (CUDA PyTorch if an NVIDIA GPU is present, otherwise CPU),
         reinstalled when pyproject.toml changes (for example after a git pull)
-      - virtual try-on, switched on automatically when an NVIDIA GPU is present
+      - virtual try-on and its models (~3.2 GB), when an NVIDIA GPU is present
       - the web app, rebuilt when its sources change
       - the search index, rebuilt when the number of photos in data\shirts changes
         (an empty folder is fine: add garments in the app with "Add yours")
-    If the app is already running, it just opens it in your browser.
+
+.PARAMETER Setup
+    Install or update instead of launching (setup.cmd passes this).
 
 .PARAMETER NoTryOn
-    Don't install or use virtual try-on, even when an NVIDIA GPU is present.
+    With -Setup: don't install virtual try-on, even when an NVIDIA GPU is present.
 
 .PARAMETER WithTryOn
-    Install try-on even without an NVIDIA GPU (it will be very slow on CPU).
+    With -Setup: install try-on even without an NVIDIA GPU (it will be very slow on CPU).
 
 .PARAMETER Port
     Port for the web app (default 8000).
-
-.PARAMETER SetupOnly
-    Do the setup steps, then exit without starting the app.
 
 .PARAMETER NoBrowser
     Don't open the browser.
 
 .EXAMPLE
     .\start.cmd
-    .\start.cmd -NoTryOn
-    .\start.cmd -SetupOnly
+    .\setup.cmd
+    .\setup.cmd -NoTryOn
 #>
 param(
     [switch]$NoTryOn,
     [switch]$WithTryOn,
     [int]$Port = 8000,
-    [switch]$SetupOnly,
+    [switch]$Setup,
     [switch]$NoBrowser
 )
 $ErrorActionPreference = 'Stop'
@@ -82,6 +84,8 @@ $url = "http://127.0.0.1:$Port"
 # Already running? Then there's nothing to set up: just show it.
 if (PortInUse $Port) {
     if (MirrorRunning $Port) {
+        # A running app locks .venv\Scriptsashion-search.exe, which breaks a reinstall.
+        if ($Setup) { throw "Mirror is running at $url. Close its window first, then run setup.cmd again." }
         Step "Mirror is already running at $url"
         if (-not $NoBrowser) { Start-Process $url }
         exit 0
@@ -95,57 +99,68 @@ $py = '.venv\Scripts\python.exe'
 $cli = '.venv\Scripts\fashion-search.exe'
 $stamp = '.venv\.fashion-search-installed'
 
-# 1. Python environment (re-done when pyproject.toml is newer than the last install)
-if (-not (Test-Path $py)) {
-    Need 'python' 'Install Python 3.10+ from https://www.python.org/downloads/ and run this again.'
-    Step 'Creating the Python environment (first run only)'
-    Run python -m venv .venv
-    Run $py -m pip install --upgrade pip
-    $torchIndex = if ($gpu) { 'cu126' } else { 'cpu' }
-    Step "Installing PyTorch ($torchIndex)"
-    Run $py -m pip install torch torchvision --index-url "https://download.pytorch.org/whl/$torchIndex"
-}
-$extras = if ($tryOn) { '.[tryon]' } else { '.' }
-if ((NewerThan $stamp @('pyproject.toml')) -or ($tryOn -and -not (Select-String -Quiet -Path $stamp -Pattern 'tryon' -ErrorAction SilentlyContinue))) {
-    Step "Installing fashion-search$(if ($tryOn) { ' with virtual try-on' })"
-    Run $py -m pip install -e $extras
-    Set-Content -Path $stamp -Value $extras -Encoding ascii
-}
-
-# 2. Try-on weights (~3.2 GB, first run only)
-if ($tryOn) {
-    $check = 'from fashion_search import tryon, garment; print(tryon.is_available() and garment.weights_ready())'
-    if ((& $py -c $check 2>$null) -ne 'True') {
-        Step 'Downloading virtual try-on models (~3.2 GB, first run only)'
-        Run $cli tryon-download
+# Launch only: never download, install, rebuild or re-index. Setup is setup.cmd's job.
+if (-not $Setup) {
+    $missing = @($py, 'web\dist\index.html', 'artifacts\index\embeddings.npy') |
+        Where-Object { -not (Test-Path $_) }
+    if ($missing) {
+        throw "Mirror isn't set up yet (missing: $($missing -join ', ')). Run setup.cmd once, then start.cmd."
     }
 }
+else {
+    # 1. Python environment (re-done when pyproject.toml is newer than the last install)
+    if (-not (Test-Path $py)) {
+        Need 'python' 'Install Python 3.10+ from https://www.python.org/downloads/ and run this again.'
+        Step 'Creating the Python environment (first run only)'
+        Run python -m venv .venv
+        Run $py -m pip install --upgrade pip
+        $torchIndex = if ($gpu) { 'cu126' } else { 'cpu' }
+        Step "Installing PyTorch ($torchIndex)"
+        Run $py -m pip install torch torchvision --index-url "https://download.pytorch.org/whl/$torchIndex"
+    }
+    $extras = if ($tryOn) { '.[tryon]' } else { '.' }
+    if ((NewerThan $stamp @('pyproject.toml')) -or ($tryOn -and -not (Select-String -Quiet -Path $stamp -Pattern 'tryon' -ErrorAction SilentlyContinue))) {
+        Step "Installing fashion-search$(if ($tryOn) { ' with virtual try-on' })"
+        Run $py -m pip install -e $extras
+        Set-Content -Path $stamp -Value $extras -Encoding ascii
+    }
 
-# 3. Web app (re-built when its sources or dependencies change)
-$webSources = @('web\src', 'web\public', 'web\index.html', 'web\package.json', 'web\package-lock.json', 'web\vite.config.ts')
-if ((NewerThan 'web\node_modules\.package-lock.json' @('web\package-lock.json'))) {
-    Need 'npm' 'Install Node.js 20+ from https://nodejs.org/ and run this again.'
-    Step 'Installing web app dependencies'
-    Run npm --prefix web ci
-}
-if (NewerThan 'web\dist\index.html' $webSources) {
-    Need 'npm' 'Install Node.js 20+ from https://nodejs.org/ and run this again.'
-    Step 'Building the web app'
-    Run npm --prefix web run build
+    # 2. Try-on weights (~3.2 GB, first run only)
+    if ($tryOn) {
+        $check = 'from fashion_search import tryon, garment; print(tryon.is_available() and garment.weights_ready())'
+        if ((& $py -c $check 2>$null) -ne 'True') {
+            Step 'Downloading virtual try-on models (~3.2 GB, first run only)'
+            Run $cli tryon-download
+        }
+    }
+
+    # 3. Web app (re-built when its sources or dependencies change)
+    $webSources = @('web\src', 'web\public', 'web\index.html', 'web\package.json', 'web\package-lock.json', 'web\vite.config.ts')
+    if ((NewerThan 'web\node_modules\.package-lock.json' @('web\package-lock.json'))) {
+        Need 'npm' 'Install Node.js 20+ from https://nodejs.org/ and run this again.'
+        Step 'Installing web app dependencies'
+        Run npm --prefix web ci
+    }
+    if (NewerThan 'web\dist\index.html' $webSources) {
+        Need 'npm' 'Install Node.js 20+ from https://nodejs.org/ and run this again.'
+        Step 'Building the web app'
+        Run npm --prefix web run build
+    }
+
+    # 4. Search index (re-built when the number of photos changes; an empty folder is fine)
+    New-Item -ItemType Directory -Force 'data\shirts' | Out-Null
+    $photos = @(Get-ChildItem 'data\shirts' -File | Where-Object { $_.Extension -match '^\.(jpe?g|png|webp|bmp)$' }).Count
+    $indexed = if (Test-Path 'artifacts\index\catalog.csv') {
+        (@(Get-Content 'artifacts\index\catalog.csv').Count - 1)
+    } else { -1 }
+    if ($indexed -ne $photos) {
+        Step "Indexing $photos photo$(if ($photos -ne 1) { 's' }) in data\shirts"
+        Run $cli index
+    }
+    Step 'Setup complete'
+    exit 0
 }
 
-# 4. Search index (re-built when the number of photos changes; an empty folder is fine)
-New-Item -ItemType Directory -Force 'data\shirts' | Out-Null
-$photos = @(Get-ChildItem 'data\shirts' -File | Where-Object { $_.Extension -match '^\.(jpe?g|png|webp|bmp)$' }).Count
-$indexed = if (Test-Path 'artifacts\index\catalog.csv') {
-    (@(Get-Content 'artifacts\index\catalog.csv').Count - 1)
-} else { -1 }
-if ($indexed -ne $photos) {
-    Step "Indexing $photos photo$(if ($photos -ne 1) { 's' }) in data\shirts"
-    Run $cli index
-}
-
-if ($SetupOnly) { Step 'Setup complete'; exit 0 }
 
 # 5. Start, and open the browser as soon as the app answers
 Step "Starting Mirror on $url  (keep this window open; Ctrl+C or close it to stop)"
