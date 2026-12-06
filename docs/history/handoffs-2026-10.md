@@ -3,6 +3,20 @@
 Handoff entries moved from `docs/PROGRESS.md` when v1.0.0 was prepared. Newest first,
 unchanged from when they were written; they describe the state at the time.
 
+### 2026-10-24 · Claude Code (Opus 5.5): v1.1.0
+**Did:** with the user's approval of BiRefNet and Playwright (Docker and the tag report skipped; no personal wardrobe photos), shipped six PRs, all merged with CI green:
+- #16 garment cleaning: BiRefNet on CPU because its GPU arena starved try-on (ADR-011)
+- #17 start scripts: found and fixed native exit codes being ignored and a locked-exe reinstall
+- #18 saved looks (SQLite + PNG), with a sticky-column layout fix
+- #19 your own garments: `upload-` prefix, looks keyed by filename with a DB migration (ADR-012)
+- #20 Playwright e2e with a fake-model server, plus an `e2e` CI job and real screenshots via `npm run screenshots`
+- #21 combined dependency updates (closed Dependabot #10–#15), `npm audit` clean
+Then released v1.1.0. Tests: 63 pytest, 19 Vitest, 4 Playwright.
+
+**Next:** nothing planned; see "Later".
+
+**Watch out:** fast tests must never hit real `artifacts/` (inject `LookStore`, `index_dir` and `tag_rows`, and force `garment.weights_ready()` to False); this bit us twice. Item ids shift when uploads are deleted; store filenames. Keep the ruff pin identical in pyproject, pre-commit and ci.yml.
+
 ### 2026-10-15 · Claude Code (Opus 5.5): v1.0.0 cleanup
 **Did:** merged Dependabot #1, #6 and #8 and closed #7 (Node 24 types; Dependabot now ignores major `@types/node`). Removed the Gradio UI (ADR-010). Wrote USER_GUIDE, SETUP, API and DEVELOPMENT, plus a docs index; rewrote README and CONTRIBUTING; added docstrings everywhere (they also feed `/docs`). Archived old handoffs. Moved the repo from `D:\PE_project` to `D:\Projects\fashion-search` and rebuilt `.venv` and the pre-commit hook there. All checks pass: 41 pytest, 13 Vitest, ruff, oxlint, tsc, build, and links.
 

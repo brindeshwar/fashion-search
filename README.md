@@ -23,18 +23,21 @@ on yourself** with virtual try-on. Everything runs locally on your own GPU.
 | **Your own garments** | "Add yours" uploads a photo that's tagged and searchable at once; your uploads get a badge and can be deleted, while the original catalogue is protected. |
 | **Saved looks** | Every try-on result is kept (SQLite + PNG files) across reloads and restarts until you delete it. Your own photo is never stored. |
 | **Mirror web app** | React + TypeScript frontend on a FastAPI backend, in light and dark themes, down to phone width. |
-| **One-command start** | `start.ps1` / `start.sh` set up whatever is missing and start the app. |
+| **One command** | `start.cmd` (Windows, double-click works) / `start.sh` sets up or updates everything, starts the app and opens your browser. |
 
 ## Quickstart
 
-You need Python 3.10+, Node 20+ and, for try-on, an NVIDIA GPU with about 8 GB VRAM.
-Put your garment photos in `data/shirts/`, then run **one command**. It sets up whatever is
-missing (environment, web build, index) and starts the app:
+You need Python 3.10+ and Node 20+ installed; for try-on, an NVIDIA GPU with about 8 GB VRAM.
+Then it's **one command**. It sets up or updates whatever is needed (environment, try-on when
+there's an NVIDIA GPU, web build, index) and opens the app in your browser:
 
 ```bash
-.\start.ps1 -WithTryOn        # Windows  (drop -WithTryOn for search only)
-./start.sh --with-tryon       # Linux / macOS
+start.cmd                     # Windows: or just double-click start.cmd
+./start.sh                    # Linux / macOS
 ```
+
+Put garment photos in `data/shirts/` to fill the wardrobe, or start empty and use "Add yours"
+in the app. The first run downloads a few GB; after that it starts in seconds.
 
 Or step by step:
 
@@ -89,7 +92,7 @@ shirt": it labels every inverted image "Shirt". Full table and method:
 | [Development](docs/DEVELOPMENT.md) | Dev loop, checks, common changes, releasing |
 | [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Progress](docs/PROGRESS.md) | Design, reasoning and status |
 
-**Project status:** complete (v1.1.1). Feature work is finished; only dependency updates are
+**Project status:** complete (v1.2.0). Feature work is finished; only dependency updates are
 expected. Ideas that were considered but not built are listed in
 [docs/PROGRESS.md](docs/PROGRESS.md#possible-future-work).
 

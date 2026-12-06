@@ -247,7 +247,9 @@ export function Wardrobe({ selectedId, onSelect, onChanged }: Props) {
         <p className="empty">
           {mineOnly
             ? "You haven't added any garments yet. Use Add yours to add a photo."
-            : 'No pieces match. Try fewer filters or different words.'}
+            : !debouncedQuery.trim() && !Object.values(filters).some(Boolean)
+              ? 'Your wardrobe is empty. Use Add yours to add a garment photo.'
+              : 'No pieces match. Try fewer filters or different words.'}
         </p>
       )}
       {!similarTo && items.length < total && (

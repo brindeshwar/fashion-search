@@ -297,3 +297,30 @@ def test_looks_follow_their_garment_when_rows_shift(client, monkeypatch):
     assert client.delete(f"/api/items/{look['garment_id']}").status_code == 204
     gone = client.get("/api/looks").json()["looks"][0]
     assert (gone["garment_id"], gone["garment_image_url"]) == (None, None)
+
+
+def test_api_starts_with_an_empty_wardrobe_and_accepts_uploads(tmp_path, monkeypatch, store):
+    import pandas as pd
+
+    from fashion_search.catalog import Catalog
+
+    monkeypatch.setattr(garment_cleaning, "weights_ready", lambda *a: False)
+    cols = ["file", "category", "color", "pattern", "sleeve", "style"]
+    (tmp_path / "photos").mkdir()
+    empty = Catalog(np.zeros((0, 8), np.float32), pd.DataFrame(columns=cols), tmp_path / "photos")
+    api = create_api(
+        empty,
+        embed_text=lambda q: np.eye(8, dtype=np.float32)[0],
+        embed_image=lambda im: np.eye(8, dtype=np.float32)[0],
+        jobs=JobQueue(),
+        web_dist=tmp_path / "no-dist",
+        store=store,
+        index_dir=tmp_path / "index",
+        tag_rows=fake_tags,
+    )
+    client = TestClient(api)
+    assert client.get("/api/health").json()["items"] == 0
+    assert client.get("/api/items", params={"q": "shirt"}).json() == {"items": [], "total": 0}
+    assert client.get("/api/tags").json()["color"] == []
+    assert upload(client).status_code == 201
+    assert client.get("/api/items").json()["total"] == 1

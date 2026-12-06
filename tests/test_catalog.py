@@ -61,3 +61,26 @@ def test_add_remove_and_index_of(catalog):
     assert catalog.remove(1) == "b.jpg"
     assert catalog.index_of("upload-x.jpg") == 3 and catalog.embeddings.shape == (4, 8)
     assert catalog.top_k(emb, 1)[0][0] == 3  # embeddings stay aligned with rows
+
+
+def test_empty_index_builds_and_accepts_uploads(tmp_path, monkeypatch):
+    from fashion_search import indexing
+
+    monkeypatch.setattr(indexing, "embed_texts", lambda texts: np.zeros((1, 8), np.float32))
+    catalog = indexing.build_index(tmp_path / "photos", tmp_path / "index")
+    assert len(catalog) == 0 and catalog.embeddings.shape == (0, 8)
+    assert catalog.tag_values()["color"] == [] and list(catalog.filter()) == []
+
+    loaded = Catalog.load(tmp_path / "index", tmp_path / "photos")
+    assert len(loaded) == 0 and loaded.embeddings.shape == (0, 8)
+    emb = np.zeros(8, np.float32)
+    emb[0] = 1
+    tags = {
+        "category": "t-shirt",
+        "color": "black",
+        "pattern": "graphic print",
+        "sleeve": "short sleeves",
+        "style": "casual",
+    }
+    assert loaded.add("upload-a.jpg", emb, tags) == 0
+    assert loaded.top_k(emb, 1)[0][0] == 0 and loaded.is_upload(0)
