@@ -6,7 +6,7 @@ handoff log grows past about three entries, move the older ones to `docs/history
 
 ## Status
 
-**Version:** 1.1.1 · **Status:** complete (concluded with the user on 2026-11-05). Feature
+**Version:** 1.2.0 · **Status:** complete (concluded with the user on 2026-11-05; v1.2.0 made it one command). Feature
 work is finished; only dependency updates are expected. **Health:** green: every feature
 was verified end to end on the RTX 4060, and unit, API and browser tests pass in CI.
 
@@ -42,6 +42,7 @@ Not planned; listed so a future contributor knows where to start.
 - [x] v1.0.0: removed Gradio, reorganized docs (user, setup, API and development guides), dependency updates, releases tagged
 - [x] v1.1.0: garment cleaning, saved looks, your own garments, one-command start, Playwright e2e + CI, real screenshots, combined dependency updates
 - [x] v1.1.1: dependency updates (#28); project concluded
+- [x] v1.2.0: one command (`start.cmd` / `start.sh`) does setup, updates, try-on and opens the browser; empty wardrobe supported
 
 ## Known issues
 - Try-on is still poor on heavily wrinkled garments photographed on beds; garment cleaning removes backgrounds, props and text but can't fix the garment's shape.
@@ -60,23 +61,16 @@ Newest first. Older entries: [`history/handoffs-2026-10.md`](history/handoffs-20
 **Watch out:** ...
 ```
 
+### 2026-12-07 · Claude Code (Opus 5.5): one command (v1.2.0)
+**Did:** at the user's request ("one command, nothing else to do"): added `start.cmd`; the start scripts now switch try-on on automatically with an NVIDIA GPU, refresh the package, web build and index when their inputs change, open the browser when the app answers, and just open the app if it's already running; `fashion-search index` accepts an empty folder. Fixed two start-script problems found while timing it: Windows' ~2 s retry on refused local connections, and `Get-ChildItem -Recurse` on file paths scanning `web/node_modules`. Fast path is ~2 s. Tested on Windows (first run, fast path, rebuild on source change, already running, busy port); 65 pytest; `start.sh` syntax-checked only.
+
+**Next:** nothing planned. Six Dependabot PRs (#30–#35) are open; combine them as before if wanted.
+
+**Watch out:** the start scripts decide what to redo by file times and the photo count; if you add a new input (e.g. another config file the build reads), add it to the checks in both scripts.
+
 ### 2026-11-05 · Claude Code (Opus 5.5): project concluded
 **Did:** merged the combined dependency update #28 (closed Dependabot #23–#27; ruff pins kept in step), released v1.1.1, and marked the project complete at the user's request: README status, this board ("Possible future work" instead of a plan), and the oldest handoff archived. No new testing was done in this session, as the user asked.
 
 **Next:** nothing planned. Expect only Dependabot updates: combine them into one PR and keep the ruff version identical in `pyproject.toml`, `.pre-commit-config.yaml` and `ci.yml`.
 
 **Watch out:** the GPU on the dev machine is shared with the user's other jobs; check `nvidia-smi` before any real try-on, and never stop processes you didn't start.
-
-### 2026-10-24 · Claude Code (Opus 5.5): v1.1.0
-**Did:** with the user's approval of BiRefNet and Playwright (Docker and the tag report skipped; no personal wardrobe photos), shipped six PRs, all merged with CI green:
-- #16 garment cleaning: BiRefNet on CPU because its GPU arena starved try-on (ADR-011)
-- #17 start scripts: found and fixed native exit codes being ignored and a locked-exe reinstall
-- #18 saved looks (SQLite + PNG), with a sticky-column layout fix
-- #19 your own garments: `upload-` prefix, looks keyed by filename with a DB migration (ADR-012)
-- #20 Playwright e2e with a fake-model server, plus an `e2e` CI job and real screenshots via `npm run screenshots`
-- #21 combined dependency updates (closed Dependabot #10–#15), `npm audit` clean
-Then released v1.1.0. Tests: 63 pytest, 19 Vitest, 4 Playwright.
-
-**Next:** nothing planned; see "Later".
-
-**Watch out:** fast tests must never hit real `artifacts/` (inject `LookStore`, `index_dir` and `tag_rows`, and force `garment.weights_ready()` to False); this bit us twice. Item ids shift when uploads are deleted; store filenames. Keep the ruff pin identical in pyproject, pre-commit and ci.yml.

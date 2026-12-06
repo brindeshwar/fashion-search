@@ -12,21 +12,33 @@ Commands are for Windows (PowerShell or Git Bash). On Linux or macOS, replace
 | GPU | none (CPU works for search) | NVIDIA with 8 GB VRAM for try-on |
 | Disk | ~3 GB (search model + environment) | ~6 GB with try-on weights |
 
-## Quick start
+## Quick start: one command
 
-`start.ps1` (Windows) and `start.sh` (Linux/macOS) do steps 1–3 below for you, skipping
-anything that's already done, and then start the server:
+Install Python 3.10+ and Node.js 20+, then run **one command** from the project folder:
 
 ```bash
-.\start.ps1                   # search and web app
-.\start.ps1 -WithTryOn        # also install try-on and its weights (~3.2 GB)
-.\start.ps1 -Port 9000        # another port
-.\start.ps1 -SetupOnly        # set everything up, don't start the server
+start.cmd                     # Windows (or double-click start.cmd in Explorer)
+./start.sh                    # Linux / macOS
 ```
 
-On Linux/macOS: `./start.sh`, `--with-tryon`, `--port 9000`, `--setup-only`. The script picks
-the CUDA or CPU build of PyTorch depending on whether `nvidia-smi` is present. It refuses to
-run if the port is already in use, because a running server locks files that a reinstall needs.
+It does steps 1–3 below and keeps them up to date, then starts the app and opens your browser
+when it's ready. Each step is skipped when nothing changed, so after the first run it starts
+in a couple of seconds.
+
+| It… | When |
+|---|---|
+| creates `.venv` with CUDA or CPU PyTorch | first run (CUDA if `nvidia-smi` is present) |
+| installs or updates the package | first run, or when `pyproject.toml` changed (e.g. after `git pull`) |
+| installs try-on and downloads its models (~3.2 GB) | when an NVIDIA GPU is present, first run only |
+| installs web dependencies / rebuilds the web app | when `package-lock.json` / the web sources changed |
+| (re)builds the search index | when the number of photos in `data/shirts/` changed; an empty folder is fine |
+| just opens the browser | when the app is already running |
+
+Options (Windows / Linux-macOS): `-NoTryOn` / `--no-tryon`, `-WithTryOn` / `--with-tryon`
+(try-on without an NVIDIA GPU, very slow), `-Port 9000` / `--port 9000`, `-SetupOnly` /
+`--setup-only`, `-NoBrowser` / `--no-browser`. `start.cmd` runs `start.ps1` without changing
+PowerShell's script policy and keeps the window open if something fails. If the port is used by
+another program, the script stops and says so.
 
 The manual steps follow.
 

@@ -5,6 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-07
+
+### Added
+- **`start.cmd`**: the one command on Windows (double-click works). It runs `start.ps1` without changing PowerShell's script policy and keeps the window open on errors.
+- **Empty wardrobe:** with no photos in `data/shirts/`, `fashion-search index` writes an empty index and the app starts, so garments can be added with "Add yours".
+
+### Changed
+- **Start scripts do everything without flags:** try-on is switched on automatically when an NVIDIA GPU is present (`-NoTryOn` / `--no-tryon` to skip); the package is reinstalled when `pyproject.toml` changes; web dependencies and the build are refreshed when their sources change; the index is rebuilt when the number of photos changes; the browser opens as soon as the app answers; and if the app is already running, the scripts just open it.
+
+### Fixed
+- Start scripts: a fast path of ~2 s (the port check no longer waits ~2 s for Windows to retry refused connections, and file checks no longer scan `web/node_modules`).
+
 ## [1.1.1] - 2026-11-05
 
 ### Changed
