@@ -5,3 +5,4 @@
 legacy/** linguist-documentation
 *.jpg binary
 *.png binary
+*.cmd text eol=crlf

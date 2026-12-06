@@ -1,29 +1,45 @@
 <#
 .SYNOPSIS
-    One-command start for Fashion Search (Windows): sets up whatever is missing, then serves.
+    One command for Fashion Search (Windows): set up or update whatever is needed, start the
+    app and open it in your browser. Easiest: double-click start.cmd, or run .\start.cmd.
 
 .DESCRIPTION
-    Each step is skipped when its result already exists, so after the first run this just
-    starts the server. Steps: Python venv + packages, web build, search index, server.
+    Every step is skipped when it's already up to date, so after the first run this just starts
+    the app. It handles:
+      - the Python environment (CUDA PyTorch if an NVIDIA GPU is present, otherwise CPU),
+        reinstalled when pyproject.toml changes (for example after a git pull)
+      - virtual try-on, switched on automatically when an NVIDIA GPU is present
+      - the web app, rebuilt when its sources change
+      - the search index, rebuilt when the number of photos in data\shirts changes
+        (an empty folder is fine: add garments in the app with "Add yours")
+    If the app is already running, it just opens it in your browser.
+
+.PARAMETER NoTryOn
+    Don't install or use virtual try-on, even when an NVIDIA GPU is present.
 
 .PARAMETER WithTryOn
-    Also install virtual try-on and download its weights (~3.2 GB, needs an NVIDIA GPU).
+    Install try-on even without an NVIDIA GPU (it will be very slow on CPU).
 
 .PARAMETER Port
     Port for the web app (default 8000).
 
 .PARAMETER SetupOnly
-    Do the setup steps, then exit without starting the server.
+    Do the setup steps, then exit without starting the app.
+
+.PARAMETER NoBrowser
+    Don't open the browser.
 
 .EXAMPLE
-    .\start.ps1
-    .\start.ps1 -WithTryOn
-    .\start.ps1 -SetupOnly
+    .\start.cmd
+    .\start.cmd -NoTryOn
+    .\start.cmd -SetupOnly
 #>
 param(
+    [switch]$NoTryOn,
     [switch]$WithTryOn,
     [int]$Port = 8000,
-    [switch]$SetupOnly
+    [switch]$SetupOnly,
+    [switch]$NoBrowser
 )
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -39,60 +55,107 @@ function Run {
     if ($LASTEXITCODE -ne 0) { throw "Failed (exit $LASTEXITCODE): $exe $rest" }
 }
 function PortInUse($p) {
+    # A short timeout: Windows retries refused local connections for ~2 s otherwise.
     $c = New-Object System.Net.Sockets.TcpClient
-    try { $c.Connect('127.0.0.1', $p); $true } catch { $false } finally { $c.Close() }
+    try { $c.ConnectAsync('127.0.0.1', $p).Wait(300) -and $c.Connected } catch { $false } finally { $c.Close() }
+}
+function MirrorRunning($p) {
+    try { (Invoke-RestMethod "http://127.0.0.1:$p/api/health" -TimeoutSec 3).version -ne $null }
+    catch { $false }
+}
+# True when any file matched by $paths is newer than $target (or $target is missing).
+function NewerThan($target, [string[]]$paths) {
+    if (-not (Test-Path $target)) { return $true }
+    $since = (Get-Item $target).LastWriteTime
+    foreach ($p in $paths) {
+        if (-not (Test-Path $p)) { continue }
+        # Recurse into folders only: -Recurse on a file path searches its whole parent folder
+        # (node_modules included) for files with that name.
+        $files = if (Test-Path $p -PathType Container) { Get-ChildItem $p -File -Recurse } else { Get-Item $p }
+        if ($files | Where-Object { $_.LastWriteTime -gt $since } | Select-Object -First 1) { return $true }
+    }
+    return $false
 }
 
-# A running server locks .venv\Scripts\fashion-search.exe, which breaks reinstalls.
+$url = "http://127.0.0.1:$Port"
+
+# Already running? Then there's nothing to set up: just show it.
 if (PortInUse $Port) {
-    throw "Port $Port is already in use. Is Mirror already running? Stop it first, or use -Port."
+    if (MirrorRunning $Port) {
+        Step "Mirror is already running at $url"
+        if (-not $NoBrowser) { Start-Process $url }
+        exit 0
+    }
+    throw "Port $Port is used by another program. Close it, or run: .\start.cmd -Port 9000"
 }
 
+$gpu = [bool](Get-Command nvidia-smi -ErrorAction SilentlyContinue)
+$tryOn = ($gpu -or $WithTryOn) -and -not $NoTryOn
 $py = '.venv\Scripts\python.exe'
 $cli = '.venv\Scripts\fashion-search.exe'
+$stamp = '.venv\.fashion-search-installed'
 
+# 1. Python environment (re-done when pyproject.toml is newer than the last install)
 if (-not (Test-Path $py)) {
-    Need 'python' 'Install Python 3.10+ from https://www.python.org/downloads/'
-    Step 'Creating Python environment (.venv)'
+    Need 'python' 'Install Python 3.10+ from https://www.python.org/downloads/ and run this again.'
+    Step 'Creating the Python environment (first run only)'
     Run python -m venv .venv
     Run $py -m pip install --upgrade pip
-    # Pick the PyTorch build: CUDA if an NVIDIA GPU is present, otherwise CPU.
-    $torchIndex = if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) { 'cu126' } else { 'cpu' }
+    $torchIndex = if ($gpu) { 'cu126' } else { 'cpu' }
     Step "Installing PyTorch ($torchIndex)"
     Run $py -m pip install torch torchvision --index-url "https://download.pytorch.org/whl/$torchIndex"
-    Step 'Installing fashion-search'
-    Run $py -m pip install -e .
+}
+$extras = if ($tryOn) { '.[tryon]' } else { '.' }
+if ((NewerThan $stamp @('pyproject.toml')) -or ($tryOn -and -not (Select-String -Quiet -Path $stamp -Pattern 'tryon' -ErrorAction SilentlyContinue))) {
+    Step "Installing fashion-search$(if ($tryOn) { ' with virtual try-on' })"
+    Run $py -m pip install -e $extras
+    Set-Content -Path $stamp -Value $extras -Encoding ascii
 }
 
-if ($WithTryOn) {
+# 2. Try-on weights (~3.2 GB, first run only)
+if ($tryOn) {
     $check = 'from fashion_search import tryon, garment; print(tryon.is_available() and garment.weights_ready())'
-    $tryonReady = (& $py -c $check 2>$null) -eq 'True'
-    if (-not $tryonReady) {
-        Step 'Installing virtual try-on and downloading weights (~3.2 GB)'
-        Run $py -m pip install -e '.[tryon]'
+    if ((& $py -c $check 2>$null) -ne 'True') {
+        Step 'Downloading virtual try-on models (~3.2 GB, first run only)'
         Run $cli tryon-download
     }
 }
 
-if (-not (Test-Path 'web\dist\index.html')) {
-    Need 'npm' 'Install Node.js 20+ from https://nodejs.org/'
-    Step 'Building the web app'
+# 3. Web app (re-built when its sources or dependencies change)
+$webSources = @('web\src', 'web\public', 'web\index.html', 'web\package.json', 'web\package-lock.json', 'web\vite.config.ts')
+if ((NewerThan 'web\node_modules\.package-lock.json' @('web\package-lock.json'))) {
+    Need 'npm' 'Install Node.js 20+ from https://nodejs.org/ and run this again.'
+    Step 'Installing web app dependencies'
     Run npm --prefix web ci
+}
+if (NewerThan 'web\dist\index.html' $webSources) {
+    Need 'npm' 'Install Node.js 20+ from https://nodejs.org/ and run this again.'
+    Step 'Building the web app'
     Run npm --prefix web run build
 }
 
-if (-not (Test-Path 'artifacts\index\embeddings.npy')) {
-    $photos = Get-ChildItem 'data\shirts' -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.Extension -match '^\.(jpe?g|png|webp|bmp)$' }
-    if (-not $photos) {
-        throw "No garment photos found. Put JPG/PNG/WEBP photos in data\shirts\ (see data\README.md), then run this again."
-    }
-    Step "Indexing $($photos.Count) photos"
+# 4. Search index (re-built when the number of photos changes; an empty folder is fine)
+New-Item -ItemType Directory -Force 'data\shirts' | Out-Null
+$photos = @(Get-ChildItem 'data\shirts' -File | Where-Object { $_.Extension -match '^\.(jpe?g|png|webp|bmp)$' }).Count
+$indexed = if (Test-Path 'artifacts\index\catalog.csv') {
+    (@(Get-Content 'artifacts\index\catalog.csv').Count - 1)
+} else { -1 }
+if ($indexed -ne $photos) {
+    Step "Indexing $photos photo$(if ($photos -ne 1) { 's' }) in data\shirts"
     Run $cli index
 }
 
 if ($SetupOnly) { Step 'Setup complete'; exit 0 }
 
-Step "Starting Mirror on http://127.0.0.1:$Port  (Ctrl+C to stop)"
-Start-Job { Start-Sleep 3; Start-Process "http://127.0.0.1:$using:Port" } | Out-Null
+# 5. Start, and open the browser as soon as the app answers
+Step "Starting Mirror on $url  (keep this window open; Ctrl+C or close it to stop)"
+if (-not $NoBrowser) {
+    Start-Job -ArgumentList $url {
+        param($u)
+        for ($i = 0; $i -lt 120; $i++) {
+            try { Invoke-RestMethod "$u/api/health" -TimeoutSec 2 | Out-Null; Start-Process $u; return }
+            catch { Start-Sleep 1 }
+        }
+    } | Out-Null
+}
 & $cli serve --port $Port

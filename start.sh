@@ -1,24 +1,29 @@
 #!/usr/bin/env bash
-# One-command start for Fashion Search (Linux/macOS): sets up whatever is missing, then serves.
-# Each step is skipped when its result already exists, so after the first run this just
-# starts the server.
+# One command for Fashion Search (Linux/macOS): set up or update whatever is needed, start the
+# app and open it in your browser. Every step is skipped when it's already up to date.
 #
-#   ./start.sh                 search + web app
-#   ./start.sh --with-tryon    also install virtual try-on (~3.2 GB, needs an NVIDIA GPU)
+#   ./start.sh                  everything; try-on is switched on when an NVIDIA GPU is present
+#   ./start.sh --no-tryon       never install or use try-on
+#   ./start.sh --with-tryon     install try-on even without an NVIDIA GPU (very slow on CPU)
 #   ./start.sh --port 9000
-#   ./start.sh --setup-only    set up, then exit without starting the server
+#   ./start.sh --setup-only     set up, then exit without starting the app
+#   ./start.sh --no-browser     don't open the browser
 set -euo pipefail
 cd "$(dirname "$0")"
 
+no_tryon=0
 with_tryon=0
 port=8000
 setup_only=0
+no_browser=0
 while [ $# -gt 0 ]; do
   case "$1" in
+    --no-tryon) no_tryon=1 ;;
     --with-tryon) with_tryon=1 ;;
     --port) port="$2"; shift ;;
     --setup-only) setup_only=1 ;;
-    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    --no-browser) no_browser=1 ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -26,56 +31,93 @@ done
 
 step() { printf '\n==> %s\n' "$1"; }
 need() { command -v "$1" >/dev/null || { echo "$1 not found. $2" >&2; exit 1; }; }
+open_url() {
+  [ "$no_browser" = 1 ] && return 0
+  if command -v xdg-open >/dev/null; then xdg-open "$1" >/dev/null 2>&1 &
+  elif command -v open >/dev/null; then open "$1"
+  fi
+}
+health() { curl -fsS -m 3 "http://127.0.0.1:$port/api/health" >/dev/null 2>&1; }
+# True when any file under the given paths is newer than $1 (or $1 is missing).
+newer_than() {
+  local target="$1"; shift
+  [ -e "$target" ] || return 0
+  [ -n "$(find "$@" -type f -newer "$target" -print -quit 2>/dev/null)" ]
+}
 
-# A running server would make reinstalls fail or the new server crash on the port.
+url="http://127.0.0.1:$port"
+
+# Already running? Then there's nothing to set up: just show it.
 if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
-  echo "Port $port is already in use. Is Mirror already running? Stop it first, or use --port." >&2
+  if health; then
+    step "Mirror is already running at $url"
+    open_url "$url"
+    exit 0
+  fi
+  echo "Port $port is used by another program. Close it, or run: ./start.sh --port 9000" >&2
   exit 1
 fi
 
+gpu=0; command -v nvidia-smi >/dev/null && gpu=1
+tryon=0
+if { [ "$gpu" = 1 ] || [ "$with_tryon" = 1 ]; } && [ "$no_tryon" = 0 ]; then tryon=1; fi
 py=.venv/bin/python
 cli=.venv/bin/fashion-search
+stamp=.venv/.fashion-search-installed
 
+# 1. Python environment (re-done when pyproject.toml is newer than the last install)
 if [ ! -x "$py" ]; then
-  need python3 "Install Python 3.10+."
-  step "Creating Python environment (.venv)"
+  need python3 "Install Python 3.10+ and run this again."
+  step "Creating the Python environment (first run only)"
   python3 -m venv .venv
   "$py" -m pip install --upgrade pip
-  # Pick the PyTorch build: CUDA if an NVIDIA GPU is present, otherwise CPU.
-  if command -v nvidia-smi >/dev/null; then torch_index=cu126; else torch_index=cpu; fi
+  if [ "$gpu" = 1 ]; then torch_index=cu126; else torch_index=cpu; fi
   step "Installing PyTorch ($torch_index)"
   "$py" -m pip install torch torchvision --index-url "https://download.pytorch.org/whl/$torch_index"
-  step "Installing fashion-search"
-  "$py" -m pip install -e .
+fi
+if [ "$tryon" = 1 ]; then extras='.[tryon]'; else extras='.'; fi
+if newer_than "$stamp" pyproject.toml || { [ "$tryon" = 1 ] && ! grep -q tryon "$stamp" 2>/dev/null; }; then
+  step "Installing fashion-search$([ "$tryon" = 1 ] && echo ' with virtual try-on')"
+  "$py" -m pip install -e "$extras"
+  echo "$extras" > "$stamp"
 fi
 
-if [ "$with_tryon" = 1 ]; then
+# 2. Try-on weights (~3.2 GB, first run only)
+if [ "$tryon" = 1 ]; then
   ready=$("$py" -c "from fashion_search import tryon, garment; print(tryon.is_available() and garment.weights_ready())" 2>/dev/null || true)
   if [ "$ready" != True ]; then
-    step "Installing virtual try-on and downloading weights (~3.2 GB)"
-    "$py" -m pip install -e ".[tryon]"
+    step "Downloading virtual try-on models (~3.2 GB, first run only)"
     "$cli" tryon-download
   fi
 fi
 
-if [ ! -f web/dist/index.html ]; then
-  need npm "Install Node.js 20+."
-  step "Building the web app"
+# 3. Web app (re-built when its sources or dependencies change)
+if newer_than web/node_modules/.package-lock.json web/package-lock.json; then
+  need npm "Install Node.js 20+ and run this again."
+  step "Installing web app dependencies"
   npm --prefix web ci
+fi
+if newer_than web/dist/index.html web/src web/public web/index.html web/package.json \
+    web/package-lock.json web/vite.config.ts; then
+  need npm "Install Node.js 20+ and run this again."
+  step "Building the web app"
   npm --prefix web run build
 fi
 
-if [ ! -f artifacts/index/embeddings.npy ]; then
-  count=$(find data/shirts -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.bmp' \) 2>/dev/null | wc -l)
-  if [ "$count" -eq 0 ]; then
-    echo "No garment photos found. Put JPG/PNG/WEBP photos in data/shirts/ (see data/README.md), then run this again." >&2
-    exit 1
-  fi
-  step "Indexing $count photos"
+# 4. Search index (re-built when the number of photos changes; an empty folder is fine)
+mkdir -p data/shirts
+photos=$(find data/shirts -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \
+  -o -iname '*.webp' -o -iname '*.bmp' \) | wc -l | tr -d ' ')
+indexed=-1
+[ -f artifacts/index/catalog.csv ] && indexed=$(( $(wc -l < artifacts/index/catalog.csv) - 1 ))
+if [ "$indexed" != "$photos" ]; then
+  step "Indexing $photos photo(s) in data/shirts"
   "$cli" index
 fi
 
 if [ "$setup_only" = 1 ]; then step "Setup complete"; exit 0; fi
 
-step "Starting Mirror on http://127.0.0.1:$port  (Ctrl+C to stop)"
+# 5. Start, and open the browser as soon as the app answers
+step "Starting Mirror on $url  (Ctrl+C to stop)"
+( for _ in $(seq 120); do if health; then open_url "$url"; exit 0; fi; sleep 1; done ) &
 exec "$cli" serve --port "$port"

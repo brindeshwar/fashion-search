@@ -1,3 +1,3 @@
 """Fashion visual search and zero-shot tagging with Marqo-FashionSigLIP."""
 
-__version__ = "1.1.1"
+__version__ = "1.2.0"
