@@ -115,9 +115,10 @@ describe('CompareSlider', () => {
   it('reveals the original photo as the slider moves', () => {
     render(<CompareSlider before="/b.png" after="/a.png" />)
     const before = screen.getByAltText('Your original photo')
-    expect(before.style.clipPath).toBe('inset(0 50% 0 0)')
+    // Only the right inset matters; jsdom may print the zeros as 0 or 0px.
+    expect(before.style.clipPath).toMatch(/^inset\(0(px)? 50% 0(px)? 0(px)?\)$/)
     fireEvent.change(screen.getByLabelText('Compare before and after'), { target: { value: 40 } })
-    expect(before.style.clipPath).toBe('inset(0 60% 0 0)')
+    expect(before.style.clipPath).toMatch(/^inset\(0(px)? 60% 0(px)? 0(px)?\)$/)
   })
 })
 

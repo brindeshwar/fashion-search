@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 ## [Unreleased]
 
 ### Changed
+- Dependencies: lucide-react 1.83.0, oxlint 1.95.0, @vitejs/plugin-react 6.3.0, @types/react 19.3.3, jsdom 31.0.1 (tests only), ruff 0.17.6 (kept in step across `pyproject.toml`, pre-commit and CI). `npm audit` is clean.
 - **Launching never downloads or updates anything.** `start.cmd` / `./start.sh` only start the app and open the browser (or open it if it's already running), and stop with a clear message if something was never set up. Installing and updating moved to the new **`setup.cmd`** / `./start.sh --setup`, which also refuses to run while the app is running. `-SetupOnly` / `--setup-only` is replaced by `-Setup` / `--setup`.
 
 ## [1.2.0] - 2026-12-07
